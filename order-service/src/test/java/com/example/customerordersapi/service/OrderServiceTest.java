@@ -52,12 +52,15 @@ class OrderServiceTest {
             return saved;
         });
 
-        OrderCreateRequest req = new OrderCreateRequest(LocalDate.of(2024, 6, 1), new BigDecimal("12.50"));
+        OrderCreateRequest req = new OrderCreateRequest(LocalDate.of(2024, 6, 1), 101L, 2);
 
         OrderEntity saved = orderService.createForCustomer(1L, req);
 
-        assertEquals(new BigDecimal("12.50"), saved.getAmount());
         assertEquals(LocalDate.of(2024, 6, 1), saved.getOrderDate());
+        assertEquals(101L, saved.getProductId());
+        assertEquals(2, saved.getQuantity());
+        assertEquals(new BigDecimal("10.0"), saved.getUnitPrice());
+        assertEquals(new BigDecimal("20.0"), saved.getTotalAmount());
         assertEquals(customer, saved.getCustomer());
         assertTrue(customer.getOrders().contains(saved));
         verify(orderRepository).save(any(OrderEntity.class));
@@ -128,7 +131,7 @@ class OrderServiceTest {
         CustomerEntity otherCustomer = new CustomerEntity("Bob", "bob@example.com");
         ReflectionTestUtils.setField(otherCustomer, "id", 2L);
 
-        OrderEntity order = new OrderEntity(LocalDate.now(), new BigDecimal("10.00"));
+        OrderEntity order = new OrderEntity(LocalDate.now(), 101L, 1, new BigDecimal("10.00"), new BigDecimal("10.00"));
         order.setCustomer(otherCustomer);
         ReflectionTestUtils.setField(order, "id", 5L);
 
@@ -143,7 +146,7 @@ class OrderServiceTest {
         CustomerEntity customer = new CustomerEntity("Alice", "alice@example.com");
         ReflectionTestUtils.setField(customer, "id", 1L);
 
-        OrderEntity order = new OrderEntity(LocalDate.of(2024, 1, 1), new BigDecimal("10.00"));
+        OrderEntity order = new OrderEntity(LocalDate.of(2024, 1, 1), 101L, 1, new BigDecimal("10.00"), new BigDecimal("10.00"));
         order.setCustomer(customer);
         ReflectionTestUtils.setField(order, "id", 5L);
 
@@ -151,11 +154,14 @@ class OrderServiceTest {
         when(orderRepository.findById(5L)).thenReturn(Optional.of(order));
         when(orderRepository.save(any(OrderEntity.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
-        OrderCreateRequest req = new OrderCreateRequest(LocalDate.of(2024, 2, 2), new BigDecimal("20.00"));
+        OrderCreateRequest req = new OrderCreateRequest(LocalDate.of(2024, 2, 2), 202L, 3);
         OrderEntity updated = orderService.updateOrder(1L, 5L, req);
 
         assertEquals(LocalDate.of(2024, 2, 2), updated.getOrderDate());
-        assertEquals(new BigDecimal("20.00"), updated.getAmount());
+        assertEquals(202L, updated.getProductId());
+        assertEquals(3, updated.getQuantity());
+        assertEquals(new BigDecimal("10.0"), updated.getUnitPrice());
+        assertEquals(new BigDecimal("30.0"), updated.getTotalAmount());
         verify(orderRepository).save(order);
     }
 
@@ -164,7 +170,7 @@ class OrderServiceTest {
         CustomerEntity customer = new CustomerEntity("Alice", "alice@example.com");
         ReflectionTestUtils.setField(customer, "id", 1L);
 
-        OrderEntity order = new OrderEntity(LocalDate.of(2024, 1, 1), new BigDecimal("10.00"));
+        OrderEntity order = new OrderEntity(LocalDate.of(2024, 1, 1), 101L, 1, new BigDecimal("10.00"), new BigDecimal("10.00"));
         order.setCustomer(customer);
         ReflectionTestUtils.setField(order, "id", 5L);
 

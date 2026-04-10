@@ -48,23 +48,32 @@ class OrderControllerTest {
 
     @Test
     void create_returnsCreatedOrder() throws Exception {
-        OrderCreateRequest req = new OrderCreateRequest(LocalDate.of(2024, 1, 10), new BigDecimal("12.50"));
-        OrderEntity saved = new OrderEntity(LocalDate.of(2024, 1, 10), new BigDecimal("12.50"));
+        OrderCreateRequest req = new OrderCreateRequest(LocalDate.of(2024, 1, 10), 101L, 2);
+        OrderEntity saved = new OrderEntity(
+                LocalDate.of(2024, 1, 10),
+                101L,
+                2,
+                new BigDecimal("10.00"),
+                new BigDecimal("20.00")
+        );
         ReflectionTestUtils.setField(saved, "id", 10L);
 
         when(orderService.createForCustomer(eq(1L), any(OrderCreateRequest.class))).thenReturn(saved);
 
-        mockMvc.perform(post("/api/customers/1/orders")
+                mockMvc.perform(post("/api/customers/1/orders")
                         .contentType("application/json")
                         .content(objectMapper.writeValueAsString(req)))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.id").value(10))
-                .andExpect(jsonPath("$.amount").value(12.50));
+                .andExpect(jsonPath("$.productId").value(101))
+                .andExpect(jsonPath("$.quantity").value(2))
+                .andExpect(jsonPath("$.unitPrice").value(10.00))
+                .andExpect(jsonPath("$.totalAmount").value(20.00));
     }
 
     @Test
     void list_withoutDateRange_usesStandardListing() throws Exception {
-        OrderEntity o1 = new OrderEntity(LocalDate.of(2024, 1, 10), new BigDecimal("12.50"));
+        OrderEntity o1 = new OrderEntity(LocalDate.of(2024, 1, 10), 101L, 2, new BigDecimal("10.00"), new BigDecimal("20.00"));
         ReflectionTestUtils.setField(o1, "id", 10L);
         when(orderService.listForCustomer(eq(1L), any(Pageable.class)))
                 .thenReturn(new PageImpl<>(List.of(o1), PageRequest.of(0, 20), 1));
@@ -77,7 +86,7 @@ class OrderControllerTest {
 
     @Test
     void list_withDateRange_usesDateRangeListing() throws Exception {
-        OrderEntity o1 = new OrderEntity(LocalDate.of(2024, 1, 10), new BigDecimal("12.50"));
+        OrderEntity o1 = new OrderEntity(LocalDate.of(2024, 1, 10), 101L, 2, new BigDecimal("10.00"), new BigDecimal("20.00"));
         ReflectionTestUtils.setField(o1, "id", 10L);
         when(orderService.listForCustomerByDateRange(
                 eq(1L), eq(LocalDate.of(2024, 1, 1)), eq(LocalDate.of(2024, 1, 31)), any(Pageable.class)))
@@ -105,7 +114,7 @@ class OrderControllerTest {
 
     @Test
     void getOne_returnsOrder() throws Exception {
-        OrderEntity o1 = new OrderEntity(LocalDate.of(2024, 1, 10), new BigDecimal("12.50"));
+        OrderEntity o1 = new OrderEntity(LocalDate.of(2024, 1, 10), 101L, 2, new BigDecimal("10.00"), new BigDecimal("20.00"));
         ReflectionTestUtils.setField(o1, "id", 10L);
         when(orderService.getOrder(1L, 10L)).thenReturn(o1);
 
@@ -117,17 +126,25 @@ class OrderControllerTest {
 
     @Test
     void update_returnsUpdatedOrder() throws Exception {
-        OrderCreateRequest req = new OrderCreateRequest(LocalDate.of(2024, 2, 2), new BigDecimal("20.00"));
-        OrderEntity updated = new OrderEntity(LocalDate.of(2024, 2, 2), new BigDecimal("20.00"));
+        OrderCreateRequest req = new OrderCreateRequest(LocalDate.of(2024, 2, 2), 202L, 3);
+        OrderEntity updated = new OrderEntity(
+                LocalDate.of(2024, 2, 2),
+                202L,
+                3,
+                new BigDecimal("10.00"),
+                new BigDecimal("30.00")
+        );
         ReflectionTestUtils.setField(updated, "id", 10L);
         when(orderService.updateOrder(eq(1L), eq(10L), any(OrderCreateRequest.class))).thenReturn(updated);
 
-        mockMvc.perform(put("/api/customers/1/orders/10")
+                mockMvc.perform(put("/api/customers/1/orders/10")
                         .contentType("application/json")
                         .content(objectMapper.writeValueAsString(req)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(10))
-                .andExpect(jsonPath("$.amount").value(20.00));
+                .andExpect(jsonPath("$.productId").value(202))
+                .andExpect(jsonPath("$.quantity").value(3))
+                .andExpect(jsonPath("$.totalAmount").value(30.00));
     }
 
     @Test

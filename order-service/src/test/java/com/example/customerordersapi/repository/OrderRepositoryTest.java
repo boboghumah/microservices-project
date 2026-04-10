@@ -27,15 +27,15 @@ class OrderRepositoryTest {
         CustomerEntity c1 = customerRepository.save(new CustomerEntity("Alice", "alice@example.com"));
         CustomerEntity c2 = customerRepository.save(new CustomerEntity("Bob", "bob@example.com"));
 
-        OrderEntity o1 = new OrderEntity(LocalDate.of(2024, 1, 1), new BigDecimal("10.00"));
+        OrderEntity o1 = new OrderEntity(LocalDate.of(2024, 1, 1), 101L, 1, new BigDecimal("10.00"), new BigDecimal("10.00"));
         o1.setCustomer(c1);
         orderRepository.save(o1);
 
-        OrderEntity o2 = new OrderEntity(LocalDate.of(2024, 1, 2), new BigDecimal("20.00"));
+        OrderEntity o2 = new OrderEntity(LocalDate.of(2024, 1, 2), 102L, 2, new BigDecimal("10.00"), new BigDecimal("20.00"));
         o2.setCustomer(c1);
         orderRepository.save(o2);
 
-        OrderEntity o3 = new OrderEntity(LocalDate.of(2024, 1, 3), new BigDecimal("30.00"));
+        OrderEntity o3 = new OrderEntity(LocalDate.of(2024, 1, 3), 103L, 3, new BigDecimal("10.00"), new BigDecimal("30.00"));
         o3.setCustomer(c2);
         orderRepository.save(o3);
 
@@ -48,11 +48,11 @@ class OrderRepositoryTest {
     void findByCustomerIdAndOrderDateBetween_filtersByDateRange() {
         CustomerEntity c1 = customerRepository.save(new CustomerEntity("Alice", "alice@example.com"));
 
-        OrderEntity jan = new OrderEntity(LocalDate.of(2024, 1, 10), new BigDecimal("10.00"));
+        OrderEntity jan = new OrderEntity(LocalDate.of(2024, 1, 10), 101L, 1, new BigDecimal("10.00"), new BigDecimal("10.00"));
         jan.setCustomer(c1);
         orderRepository.save(jan);
 
-        OrderEntity feb = new OrderEntity(LocalDate.of(2024, 2, 10), new BigDecimal("20.00"));
+        OrderEntity feb = new OrderEntity(LocalDate.of(2024, 2, 10), 102L, 2, new BigDecimal("10.00"), new BigDecimal("20.00"));
         feb.setCustomer(c1);
         orderRepository.save(feb);
 
@@ -67,11 +67,11 @@ class OrderRepositoryTest {
     void countByCustomerId_countsOrders() {
         CustomerEntity c1 = customerRepository.save(new CustomerEntity("Alice", "alice@example.com"));
 
-        OrderEntity o1 = new OrderEntity(LocalDate.of(2024, 1, 1), new BigDecimal("10.00"));
+        OrderEntity o1 = new OrderEntity(LocalDate.of(2024, 1, 1), 101L, 1, new BigDecimal("10.00"), new BigDecimal("10.00"));
         o1.setCustomer(c1);
         orderRepository.save(o1);
 
-        OrderEntity o2 = new OrderEntity(LocalDate.of(2024, 1, 2), new BigDecimal("20.00"));
+        OrderEntity o2 = new OrderEntity(LocalDate.of(2024, 1, 2), 102L, 2, new BigDecimal("10.00"), new BigDecimal("20.00"));
         o2.setCustomer(c1);
         orderRepository.save(o2);
 

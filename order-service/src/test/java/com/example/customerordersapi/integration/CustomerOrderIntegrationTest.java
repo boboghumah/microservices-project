@@ -14,7 +14,6 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
-import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.Map;
 
@@ -58,12 +57,15 @@ class CustomerOrderIntegrationTest {
                 createCustomer.getResponse().getContentAsString(), new TypeReference<>() {});
         Long customerId = ((Number) customerBody.get("id")).longValue();
 
-        OrderCreateRequest orderReq = new OrderCreateRequest(LocalDate.of(2024, 3, 15), new BigDecimal("99.99"));
+        OrderCreateRequest orderReq = new OrderCreateRequest(LocalDate.of(2024, 3, 15), 101L, 2);
         mockMvc.perform(post("/api/customers/" + customerId + "/orders")
                         .contentType("application/json")
                         .content(objectMapper.writeValueAsString(orderReq)))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.amount").value(99.99));
+                .andExpect(jsonPath("$.productId").value(101))
+                .andExpect(jsonPath("$.quantity").value(2))
+                .andExpect(jsonPath("$.unitPrice").value(10.00))
+                .andExpect(jsonPath("$.totalAmount").value(20.00));
 
         mockMvc.perform(get("/api/customers/" + customerId + "/orders"))
                 .andExpect(status().isOk())
