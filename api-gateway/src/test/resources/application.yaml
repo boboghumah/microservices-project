@@ -1,0 +1,25 @@
+spring:
+  cloud:
+    config:
+      enabled: false
+    discovery:
+      enabled: false
+    gateway:
+      server:
+        webmvc:
+          routes: []
+
+eureka:
+  client:
+    enabled: false
+
+security:
+  jwt:
+    secret: 01234567890123456789012345678901
+    issuer: api-gateway
+    ttl-seconds: 3600
+
+demo:
+  auth:
+    username: demo
+    password: password123

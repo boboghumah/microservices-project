@@ -1,11 +1,14 @@
 package com.example.customerordersapi.service;
 
+import com.example.customerordersapi.dto.CatalogProductResponse;
 import com.example.customerordersapi.dto.OrderCreateRequest;
 import com.example.customerordersapi.entity.CustomerEntity;
 import com.example.customerordersapi.entity.OrderEntity;
 import com.example.customerordersapi.exception.BadRequestException;
 import com.example.customerordersapi.exception.NotFoundException;
+import com.example.customerordersapi.exception.ServiceUnavailableException;
 import com.example.customerordersapi.repository.OrderRepository;
+import org.springframework.cloud.client.circuitbreaker.CircuitBreakerFactory;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -18,24 +21,22 @@ public class OrderService {
 
     private final OrderRepository orderRepo;
     private final CustomerService customerService;
+    private final CatalogClient catalogClient;
+    private final CircuitBreakerFactory<?, ?> circuitBreakerFactory;
 
-    public OrderService(OrderRepository orderRepo, CustomerService customerService) {
+    public OrderService(OrderRepository orderRepo,
+                        CustomerService customerService,
+                        CatalogClient catalogClient,
+                        CircuitBreakerFactory<?, ?> circuitBreakerFactory) {
         this.orderRepo = orderRepo;
         this.customerService = customerService;
+        this.catalogClient = catalogClient;
+        this.circuitBreakerFactory = circuitBreakerFactory;
     }
 
     public OrderEntity createForCustomer(Long customerId, OrderCreateRequest req) {
         CustomerEntity customer = customerService.get(customerId);
-        BigDecimal unitPrice = resolveTemporaryUnitPrice(req.productId());
-        BigDecimal totalAmount = unitPrice.multiply(BigDecimal.valueOf(req.quantity()));
-
-        OrderEntity order = new OrderEntity(
-                req.orderDate(),
-                req.productId(),
-                req.quantity(),
-                unitPrice,
-                totalAmount
-        );
+        OrderEntity order = buildOrder(req);
         order.setCustomer(customer);
         customer.addOrder(order); // keeps relationship consistent
         return orderRepo.save(order);
@@ -69,14 +70,14 @@ public class OrderService {
 
     public OrderEntity updateOrder(Long customerId, Long orderId, OrderCreateRequest req) {
         OrderEntity order = getOrder(customerId, orderId);
-        BigDecimal unitPrice = resolveTemporaryUnitPrice(req.productId());
-        BigDecimal totalAmount = unitPrice.multiply(BigDecimal.valueOf(req.quantity()));
+        CatalogProductResponse product = getCatalogProduct(req.productId());
+        validateStock(req, product);
 
         order.setOrderDate(req.orderDate());
         order.setProductId(req.productId());
         order.setQuantity(req.quantity());
-        order.setUnitPrice(unitPrice);
-        order.setTotalAmount(totalAmount);
+        order.setUnitPrice(product.price());
+        order.setTotalAmount(product.price().multiply(BigDecimal.valueOf(req.quantity())));
         return orderRepo.save(order);
     }
 
@@ -85,9 +86,40 @@ public class OrderService {
         orderRepo.delete(order);
     }
 
-    private BigDecimal resolveTemporaryUnitPrice(Long productId) {
-        // Placeholder until catalog-service is introduced. We keep the pricing
-        // logic local for now so the order domain can evolve independently.
-        return BigDecimal.valueOf(10.00);
+    private OrderEntity buildOrder(OrderCreateRequest req) {
+        CatalogProductResponse product = getCatalogProduct(req.productId());
+        validateStock(req, product);
+
+        BigDecimal unitPrice = product.price();
+        BigDecimal totalAmount = unitPrice.multiply(BigDecimal.valueOf(req.quantity()));
+
+        return new OrderEntity(
+                req.orderDate(),
+                req.productId(),
+                req.quantity(),
+                unitPrice,
+                totalAmount
+        );
+    }
+
+    private void validateStock(OrderCreateRequest req, CatalogProductResponse product) {
+        if (product.stockQuantity() < req.quantity()) {
+            throw new BadRequestException("Insufficient stock for product " + req.productId());
+        }
+    }
+
+    private CatalogProductResponse getCatalogProduct(Long productId) {
+        return circuitBreakerFactory.create("catalogService")
+                .run(
+                        () -> catalogClient.getProduct(productId),
+                        throwable -> {
+                            if (throwable instanceof NotFoundException notFoundException) {
+                                throw notFoundException;
+                            }
+                            throw new ServiceUnavailableException(
+                                    "Catalog service is unavailable. Order validation could not be completed."
+                            );
+                        }
+                );
     }
 }

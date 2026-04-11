@@ -1,24 +1,5 @@
 spring:
   application:
     name: catalog-service
-  server:
-    port: 8082
-  datasource:
-    url: jdbc:h2:mem:catalogdb;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE
-    driverClassName: org.h2.Driver
-    username: sa
-    password: ""
-  h2:
-    console:
-      enabled: true
-      path: /h2
-  jpa:
-    hibernate:
-      ddl-auto: update
-    show-sql: true
-
-management:
-  endpoints:
-    web:
-      exposure:
-        include: health,info
+  config:
+    import: optional:configserver:http://localhost:8888

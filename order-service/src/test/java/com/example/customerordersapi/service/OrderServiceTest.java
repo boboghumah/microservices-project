@@ -1,30 +1,39 @@
 package com.example.customerordersapi.service;
 
+import com.example.customerordersapi.dto.CatalogProductResponse;
 import com.example.customerordersapi.dto.OrderCreateRequest;
 import com.example.customerordersapi.entity.CustomerEntity;
 import com.example.customerordersapi.entity.OrderEntity;
 import com.example.customerordersapi.exception.BadRequestException;
 import com.example.customerordersapi.exception.NotFoundException;
+import com.example.customerordersapi.exception.ServiceUnavailableException;
 import com.example.customerordersapi.repository.OrderRepository;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.cloud.client.circuitbreaker.CircuitBreaker;
+import org.springframework.cloud.client.circuitbreaker.CircuitBreakerFactory;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.web.client.RestClientException;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Function;
+import java.util.function.Supplier;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -37,14 +46,40 @@ class OrderServiceTest {
     @Mock
     private CustomerService customerService;
 
+    @Mock
+    private CatalogClient catalogClient;
+
+    @Mock
+    private CircuitBreakerFactory<?, ?> circuitBreakerFactory;
+
+    @Mock
+    private CircuitBreaker circuitBreaker;
+
     @InjectMocks
     private OrderService orderService;
+
+    @BeforeEach
+    void setUp() {
+        lenient().when(circuitBreakerFactory.create("catalogService")).thenReturn(circuitBreaker);
+        lenient().when(circuitBreaker.run(any(), any())).thenAnswer(invocation -> {
+            Supplier<?> supplier = invocation.getArgument(0);
+            Function<Throwable, ?> fallback = invocation.getArgument(1);
+            try {
+                return supplier.get();
+            } catch (Throwable throwable) {
+                return fallback.apply(throwable);
+            }
+        });
+    }
 
     @Test
     void createForCustomer_savesOrderAndSetsRelationship() {
         CustomerEntity customer = new CustomerEntity("Alice", "alice@example.com");
         ReflectionTestUtils.setField(customer, "id", 1L);
         when(customerService.get(1L)).thenReturn(customer);
+        when(catalogClient.getProduct(101L)).thenReturn(
+                new CatalogProductResponse(101L, "Laptop", new BigDecimal("999.99"), 5)
+        );
 
         when(orderRepository.save(any(OrderEntity.class))).thenAnswer(invocation -> {
             OrderEntity saved = invocation.getArgument(0);
@@ -59,8 +94,8 @@ class OrderServiceTest {
         assertEquals(LocalDate.of(2024, 6, 1), saved.getOrderDate());
         assertEquals(101L, saved.getProductId());
         assertEquals(2, saved.getQuantity());
-        assertEquals(new BigDecimal("10.0"), saved.getUnitPrice());
-        assertEquals(new BigDecimal("20.0"), saved.getTotalAmount());
+        assertEquals(new BigDecimal("999.99"), saved.getUnitPrice());
+        assertEquals(new BigDecimal("1999.98"), saved.getTotalAmount());
         assertEquals(customer, saved.getCustomer());
         assertTrue(customer.getOrders().contains(saved));
         verify(orderRepository).save(any(OrderEntity.class));
@@ -152,6 +187,9 @@ class OrderServiceTest {
 
         when(customerService.get(1L)).thenReturn(customer);
         when(orderRepository.findById(5L)).thenReturn(Optional.of(order));
+        when(catalogClient.getProduct(202L)).thenReturn(
+                new CatalogProductResponse(202L, "Keyboard", new BigDecimal("120.00"), 10)
+        );
         when(orderRepository.save(any(OrderEntity.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         OrderCreateRequest req = new OrderCreateRequest(LocalDate.of(2024, 2, 2), 202L, 3);
@@ -160,9 +198,35 @@ class OrderServiceTest {
         assertEquals(LocalDate.of(2024, 2, 2), updated.getOrderDate());
         assertEquals(202L, updated.getProductId());
         assertEquals(3, updated.getQuantity());
-        assertEquals(new BigDecimal("10.0"), updated.getUnitPrice());
-        assertEquals(new BigDecimal("30.0"), updated.getTotalAmount());
+        assertEquals(new BigDecimal("120.00"), updated.getUnitPrice());
+        assertEquals(new BigDecimal("360.00"), updated.getTotalAmount());
         verify(orderRepository).save(order);
+    }
+
+    @Test
+    void createForCustomer_throwsWhenStockIsInsufficient() {
+        CustomerEntity customer = new CustomerEntity("Alice", "alice@example.com");
+        ReflectionTestUtils.setField(customer, "id", 1L);
+        when(customerService.get(1L)).thenReturn(customer);
+        when(catalogClient.getProduct(101L)).thenReturn(
+                new CatalogProductResponse(101L, "Laptop", new BigDecimal("999.99"), 1)
+        );
+
+        OrderCreateRequest req = new OrderCreateRequest(LocalDate.of(2024, 6, 1), 101L, 2);
+
+        assertThrows(BadRequestException.class, () -> orderService.createForCustomer(1L, req));
+    }
+
+    @Test
+    void createForCustomer_throwsWhenCatalogServiceIsUnavailable() {
+        CustomerEntity customer = new CustomerEntity("Alice", "alice@example.com");
+        ReflectionTestUtils.setField(customer, "id", 1L);
+        when(customerService.get(1L)).thenReturn(customer);
+        when(catalogClient.getProduct(101L)).thenThrow(new RestClientException("catalog down"));
+
+        OrderCreateRequest req = new OrderCreateRequest(LocalDate.of(2024, 6, 1), 101L, 1);
+
+        assertThrows(ServiceUnavailableException.class, () -> orderService.createForCustomer(1L, req));
     }
 
     @Test
