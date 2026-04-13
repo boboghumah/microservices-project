@@ -5,3 +5,5 @@ target/
 .env
 .vscode/
 .data/
+docs/
+scripts/generate_submission_report.py

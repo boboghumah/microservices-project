@@ -1,7 +1,6 @@
 services:
   zipkin:
     image: openzipkin/zipkin-slim
-    container_name: zipkin
     ports:
       - "9411:9411"
     healthcheck:
@@ -13,15 +12,12 @@ services:
   config-server:
     build:
       context: ./config-server
-    container_name: config-server
     ports:
       - "8888:8888"
     volumes:
-      - /Users/boboghumah/IdeaProjects/microservices-config-repo:/config-repo:ro
+      - ./config-repo:/config-repo:ro
     environment:
-      SPRING_CLOUD_CONFIG_SERVER_GIT_URI: file:/config-repo
-      SPRING_CLOUD_CONFIG_SERVER_GIT_DEFAULT_LABEL: main
-      SPRING_CLOUD_CONFIG_SERVER_GIT_CLONE_ON_START: "true"
+      SPRING_CLOUD_CONFIG_SERVER_NATIVE_SEARCH_LOCATIONS: file:/config-repo
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://localhost:8888/actuator/health"]
       interval: 10s
@@ -31,7 +27,6 @@ services:
   discovery-server:
     build:
       context: ./discovery-server
-    container_name: discovery-server
     ports:
       - "8761:8761"
     environment:
@@ -49,12 +44,12 @@ services:
   catalog-service:
     build:
       context: ./catalog-service
-    container_name: catalog-service
     ports:
       - "8082:8082"
     environment:
       SPRING_CONFIG_IMPORT: configserver:http://config-server:8888
       SPRING_PROFILES_ACTIVE: docker
+      MANAGEMENT_ZIPKIN_TRACING_ENDPOINT: http://zipkin:9411/api/v2/spans
     depends_on:
       config-server:
         condition: service_healthy
@@ -71,12 +66,12 @@ services:
   order-service:
     build:
       context: ./order-service
-    container_name: order-service
     ports:
       - "8090:8090"
     environment:
       SPRING_CONFIG_IMPORT: configserver:http://config-server:8888
       SPRING_PROFILES_ACTIVE: docker
+      MANAGEMENT_ZIPKIN_TRACING_ENDPOINT: http://zipkin:9411/api/v2/spans
     depends_on:
       config-server:
         condition: service_healthy
@@ -95,12 +90,12 @@ services:
   api-gateway:
     build:
       context: ./api-gateway
-    container_name: api-gateway
     ports:
       - "8091:8091"
     environment:
       SPRING_CONFIG_IMPORT: configserver:http://config-server:8888
       SPRING_PROFILES_ACTIVE: docker
+      MANAGEMENT_ZIPKIN_TRACING_ENDPOINT: http://zipkin:9411/api/v2/spans
     depends_on:
       config-server:
         condition: service_healthy

@@ -1,16 +1,20 @@
 # Microservices Project
 
-Cloud-native distributed application for the 2026 Microservices Architecture assignment.
+Cloud-native distributed system for the 2026 Microservices Architecture assignment.
 
 Repository: [https://github.com/boboghumah/microservices-project.git](https://github.com/boboghumah/microservices-project.git)
 
-## Services
+## System Overview
 
-- `api-gateway`: single client entry point, JWT authentication, route forwarding
-- `order-service`: Service A, owns customers and orders, calls `catalog-service`
-- `catalog-service`: Service B, owns products, prices, and stock
-- `discovery-server`: Eureka registry for dynamic service discovery
-- `config-server`: central externalized configuration service
+The project contains five runtime components:
+
+- `api-gateway`: the single client entry point, JWT authentication, and route forwarding
+- `order-service`: Service A, owns customers and orders, and calls `catalog-service` during order creation
+- `catalog-service`: Service B, owns products, stock, and pricing
+- `discovery-server`: Eureka service registry
+- `config-server`: Spring Cloud Config server for externalized configuration
+
+Externalized configuration is stored inside this repository under `config-repo/`.
 
 ## Local Runtime Ports
 
@@ -21,28 +25,29 @@ Repository: [https://github.com/boboghumah/microservices-project.git](https://gi
 - `api-gateway`: `8091`
 - `zipkin`: `9411`
 
-## Start Order
+## Startup Order
 
-1. Start `config-server`
-2. Start `discovery-server`
-3. Start `catalog-service`
-4. Start `order-service`
-5. Start `api-gateway`
-6. Start `zipkin`
+1. Start `zipkin`
+2. Start `config-server`
+3. Start `discovery-server`
+4. Start `catalog-service`
+5. Start `order-service`
+6. Start `api-gateway`
 
-## Key Demo Checks
+For the most repeatable local run, use:
+
+```bash
+docker compose up -d --build
+```
+
+## Key Verification Checks
 
 - Config server health: `curl http://localhost:8888/actuator/health`
+- Discovery server health: `curl http://localhost:8761/actuator/health`
 - Eureka registrations: `curl http://localhost:8761/eureka/apps`
 - Gateway token: `POST http://localhost:8091/auth/token`
 - Unauthorized check: `curl -i http://localhost:8091/api/customers`
-- Product list: `GET http://localhost:8091/api/products`
+- Product list through gateway: `GET http://localhost:8091/api/products`
 - Happy-path order creation: `POST http://localhost:8091/api/customers/{id}/orders`
 - Circuit breaker state: `GET http://localhost:8090/actuator/circuitbreakers`
 - Zipkin services: `GET http://localhost:9411/api/v2/services`
-
-## Docs
-
-- [Assignment report](/Users/boboghumah/IdeaProjects/microservices-assignment-2/docs/Microservices_Assignment_2_Report.md)
-- [Screencast runbook](/Users/boboghumah/IdeaProjects/microservices-assignment-2/docs/Screencast_Runbook.md)
-- [Demo evidence](/Users/boboghumah/IdeaProjects/microservices-assignment-2/docs/Demo_Evidence.md)
